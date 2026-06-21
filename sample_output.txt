@@ -1,0 +1,91 @@
+============================================================
+  RTOS Task Scheduler Simulation — Sample Terminal Output
+============================================================
+
+Task configuration used for both runs:
+  Task_A | priority=3 | burst=6 | starts READY
+  Task_B | priority=1 | burst=4 | starts READY
+  Task_C | priority=2 | burst=3 | starts BLOCKED (block_duration=3)
+  IDLE   | priority=0 | runs when no other task is READY
+
+------------------------------------------------------------
+MODE: Priority Preemptive
+------------------------------------------------------------
+$ gcc -Wall -Wextra -o rtos_sim main.c scheduler.c && ./rtos_sim
+
+=== RTOS Task Scheduler Simulation ===
+Mode: Priority Preemptive
+
+Tick   1 | Task_A     | Pri: 3 | RUNNING     | Remaining: 5
+Tick   2 | Task_A     | Pri: 3 | RUNNING     | Remaining: 4
+Tick   3 | Task_A     | Pri: 3 | RUNNING     | Remaining: 3
+  -- Tick 3: Task_C unblocks (block_duration=0), becomes READY
+  -- Task_C priority=2 < Task_A priority=3, no preemption
+Tick   4 | Task_A     | Pri: 3 | RUNNING     | Remaining: 2
+Tick   5 | Task_A     | Pri: 3 | RUNNING     | Remaining: 1
+Tick   6 | Task_A     | Pri: 3 | RUNNING     | Remaining: 0
+  -- Task_A terminates (remaining_time=0) -> TERMINATED
+Tick   7 | Task_C     | Pri: 2 | RUNNING     | Remaining: 2
+Tick   8 | Task_C     | Pri: 2 | RUNNING     | Remaining: 1
+Tick   9 | Task_C     | Pri: 2 | RUNNING     | Remaining: 0
+  -- Task_C terminates -> TERMINATED
+Tick  10 | Task_B     | Pri: 1 | RUNNING     | Remaining: 3
+Tick  11 | Task_B     | Pri: 1 | RUNNING     | Remaining: 2
+Tick  12 | Task_B     | Pri: 1 | RUNNING     | Remaining: 1
+Tick  13 | Task_B     | Pri: 1 | RUNNING     | Remaining: 0
+  -- Task_B terminates -> TERMINATED. All real tasks done.
+Tick  14 | IDLE       | Pri: 0 | RUNNING     | Remaining: 49
+Tick  15 | IDLE       | Pri: 0 | RUNNING     | Remaining: 48
+... (IDLE runs for remaining simulation ticks)
+
+=== Simulation Complete ===
+
+Observation: Tasks run strictly in priority order (3 -> 2 -> 1 -> 0).
+Task_C unblocks at tick 3 but does not preempt Task_A because
+Task_A has higher priority. Preemption would fire if a higher-priority
+task unblocked while a lower-priority task was running.
+
+------------------------------------------------------------
+MODE: Round-Robin  (TIME_QUANTUM = 2)
+------------------------------------------------------------
+Comment out #define USE_PRIORITY in main.c, then:
+$ gcc -Wall -Wextra -o rtos_sim main.c scheduler.c && ./rtos_sim
+
+=== RTOS Task Scheduler Simulation ===
+Mode: Round-Robin (TIME_QUANTUM = 2)
+
+Tick   1 | Task_A     | Pri: 3 | RUNNING     | Remaining: 5
+Tick   2 | Task_A     | Pri: 3 | RUNNING     | Remaining: 4
+  -- quantum expired -> Task_A READY, advance to Task_B
+Tick   3 | Task_B     | Pri: 1 | RUNNING     | Remaining: 3
+  -- Tick 3: Task_C unblocks (block_duration=0) -> READY
+Tick   4 | Task_B     | Pri: 1 | RUNNING     | Remaining: 2
+  -- quantum expired -> Task_B READY, advance to Task_C
+Tick   5 | Task_C     | Pri: 2 | RUNNING     | Remaining: 2
+Tick   6 | Task_C     | Pri: 2 | RUNNING     | Remaining: 1
+  -- quantum expired -> Task_C READY, advance to IDLE (A still in queue)
+Tick   7 | IDLE       | Pri: 0 | RUNNING     | Remaining: 49
+Tick   8 | IDLE       | Pri: 0 | RUNNING     | Remaining: 48
+  -- quantum expired -> back to Task_A
+Tick   9 | Task_A     | Pri: 3 | RUNNING     | Remaining: 3
+Tick  10 | Task_A     | Pri: 3 | RUNNING     | Remaining: 2
+  -- quantum expired -> Task_B
+Tick  11 | Task_B     | Pri: 1 | RUNNING     | Remaining: 1
+Tick  12 | Task_B     | Pri: 1 | RUNNING     | Remaining: 0
+  -- Task_B terminates -> TERMINATED
+Tick  13 | Task_C     | Pri: 2 | RUNNING     | Remaining: 0
+  -- Task_C terminates on same tick (1 tick left, runs 1)
+Tick  14 | IDLE       | Pri: 0 | RUNNING     | Remaining: 47
+...
+Tick  16 | Task_A     | Pri: 3 | RUNNING     | Remaining: 1
+Tick  17 | Task_A     | Pri: 3 | RUNNING     | Remaining: 0
+  -- Task_A terminates -> TERMINATED. All real tasks done.
+Tick  18 | IDLE       | Pri: 0 | RUNNING     | Remaining: 45
+... (IDLE runs for remaining simulation ticks)
+
+=== Simulation Complete ===
+
+Observation: All tasks share CPU equally regardless of priority.
+Task_A (priority 3) gets no special treatment over Task_B (priority 1).
+The scheduler cycles: A -> B -> C -> IDLE -> A -> B -> ...
+Total CPU time is fairly distributed across all READY tasks.
